@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Answer Hider - Overlay Mode</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #1a1a2e;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+
+        /* Header & Controls */
+        .toolbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .toolbar h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .toolbar-divider {
+            width: 1px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn-success {
+            background: #22c55e;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .btn-download {
+            background: linear-gradient(135deg, #ec4899, #8b5cf6);
+            color: white;
+        }
+
+        .btn-download:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(236, 72, 153, 0.4);
+        }
+
+        .page-nav {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-left: auto;
+        }
+
+        .page-info {
+            font-size: 0.85rem;
+            color: #a0a0a0;
+        }
+
+        /* Main Content */
+        .main-content {
+            padding-top: 70px;
+            min-height: 100vh;
+        }
+
+        /* Upload Screen */
+        .upload-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: calc(100vh - 70px);
+            padding: 2rem;
+        }
+
+        .upload-zone {
+            width: 100%;
+            max-width: 500px;
+            padding: 4rem 2rem;
+            border: 2px dashed rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag-over {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .upload-zone .icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .upload-zone h2 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-zone p {
+            color: #808080;
+            font-size: 0.9rem;
+        }
+
+        /* PDF Viewer */
+        .pdf-viewer {
+            display: none;
+            padding: 1.5rem;
+            padding-bottom: 4rem;
+        }
+
+        .page-container {
+            position: relative;
+            margin: 0 auto 2rem;
+            background: white;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            border-radius: 4px;
+            overflow: visible;
+        }
+
+        .page-container canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        /* Answer Overlay - covers "Correct Ans: X" text */
+        .answer-overlay {
+            position: absolute;
+            background: linear-gradient(135deg, #2d2d44, #1a1a2e);
+            border: 2px solid #667eea;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #667eea;
+            font-size: 0.65rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            user-select: none;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+
+        .answer-overlay:hover {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            transform: scale(1.05);
+            z-index: 20;
+        }
+
+        /* Revealed state - just transparent with green border, no text */
+        .answer-overlay.revealed {
+            background: transparent;
+            border-color: #22c55e;
+            box-shadow: none;
+        }
+
+        .answer-overlay.revealed .label {
+            display: none;
+        }
+
+        .answer-overlay.revealed:hover {
+            background: rgba(34, 197, 94, 0.1);
+            transform: scale(1.02);
+        }
+
+        .answer-overlay .label {
+            padding: 0.15rem 0.3rem;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        /* Instructions */
+        .instructions {
+            background: rgba(102, 126, 234, 0.1);
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            border-radius: 8px;
+            padding: 1rem;
+            margin: 0 auto 1.5rem;
+            max-width: 800px;
+            font-size: 0.85rem;
+            color: #b0b0b0;
+        }
+
+        .instructions strong {
+            color: #667eea;
+        }
+
+        /* Status bar */
+        .status-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 0.5rem 1.5rem;
+            font-size: 0.8rem;
+            color: #808080;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .status-bar .stat {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .status-bar .stat-value {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        /* Hidden */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Loading overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .loading-overlay .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        .loading-overlay p {
+            margin-top: 1rem;
+            color: #e0e0e0;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .toolbar {
+                padding: 0.5rem 1rem;
+            }
+
+            .toolbar h1 {
+                font-size: 0.95rem;
+            }
+
+            .btn {
+                padding: 0.4rem 0.75rem;
+                font-size: 0.8rem;
+            }
+
+            .page-nav .btn span.text {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <h1>📄 PDF Answer Hider</h1>
+        <div class="toolbar-divider"></div>
+
+        <button class="btn btn-primary" id="uploadBtn">
+            <span>📁</span> <span class="text">Load PDF</span>
+        </button>
+
+        <button class="btn btn-success hidden" id="showAllBtn">
+            <span>👁️</span> <span class="text">Show All</span>
+        </button>
+
+        <button class="btn btn-warning hidden" id="hideAllBtn">
+            <span>🙈</span> <span class="text">Hide All</span>
+        </button>
+
+        <button class="btn btn-download hidden" id="downloadBtn">
+            <span>📥</span> <span class="text">Download Hidden PDF</span>
+        </button>
+
+        <div class="page-nav hidden" id="pageNav">
+            <button class="btn btn-secondary" id="prevPage">
+                <span>◀</span> <span class="text">Prev</span>
+            </button>
+            <span class="page-info">
+                Page <span id="currentPage">1</span> / <span id="totalPages">1</span>
+            </span>
+            <button class="btn btn-secondary" id="nextPage">
+                <span class="text">Next</span> <span>▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Upload Screen -->
+        <div class="upload-screen" id="uploadScreen">
+            <div class="upload-zone" id="uploadZone">
+                <div class="icon">📄</div>
+                <h2>Drop your PDF here</h2>
+                <p>or click to browse</p>
+            </div>
+            <input type="file" id="fileInput" accept=".pdf" hidden>
+        </div>
+
+        <!-- PDF Viewer -->
+        <div class="pdf-viewer" id="pdfViewer">
+            <div class="instructions" id="instructions">
+                <strong>How it works:</strong> Purple boxes cover "Correct Ans: X" text.
+                <strong>Click</strong> to toggle reveal/hide. Use <strong>Download Hidden PDF</strong> to get a
+                printable version with answers permanently hidden.
+            </div>
+            <div id="pagesContainer"></div>
+        </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar hidden" id="statusBar">
+        <div class="stat">
+            <span>Answers found:</span>
+            <span class="stat-value" id="answerCount">0</span>
+        </div>
+        <div class="stat">
+            <span>Revealed:</span>
+            <span class="stat-value" id="revealedCount">0</span>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay hidden" id="loadingOverlay">
+        <div class="spinner"></div>
+        <p id="loadingText">Generating PDF...</p>
+    </div>
+
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- PDF-lib for creating/modifying PDFs -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // State
+        let pdfDoc = null;
+        let originalPdfArrayBuffer = null; // Store original PDF
+        let scale = 1.5;
+        let overlays = [];
+        let answerPositions = []; // Store positions for PDF generation
+        let revealedSet = new Set();
+
+        // DOM
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadScreen = document.getElementById('uploadScreen');
+        const pdfViewer = document.getElementById('pdfViewer');
+        const pagesContainer = document.getElementById('pagesContainer');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const showAllBtn = document.getElementById('showAllBtn');
+        const hideAllBtn = document.getElementById('hideAllBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const pageNav = document.getElementById('pageNav');
+        const prevPageBtn = document.getElementById('prevPage');
+        const nextPageBtn = document.getElementById('nextPage');
+        const currentPageSpan = document.getElementById('currentPage');
+        const totalPagesSpan = document.getElementById('totalPages');
+        const statusBar = document.getElementById('statusBar');
+        const answerCountSpan = document.getElementById('answerCount');
+        const revealedCountSpan = document.getElementById('revealedCount');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingText = document.getElementById('loadingText');
+
+        // Events
+        uploadZone.addEventListener('click', () => fileInput.click());
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', e => e.target.files[0] && loadPDF(e.target.files[0]));
+
+        uploadZone.addEventListener('dragover', e => {
+            e.preventDefault();
+            uploadZone.classList.add('drag-over');
+        });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+        uploadZone.addEventListener('drop', e => {
+            e.preventDefault();
+            uploadZone.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file?.type === 'application/pdf') loadPDF(file);
+        });
+
+        showAllBtn.addEventListener('click', () => toggleAllOverlays(true));
+        hideAllBtn.addEventListener('click', () => toggleAllOverlays(false));
+        downloadBtn.addEventListener('click', downloadHiddenPDF);
+
+        // Load PDF
+        async function loadPDF(file) {
+            // Read file as ArrayBuffer and store it
+            originalPdfArrayBuffer = await file.arrayBuffer();
+
+            // Load with pdf.js for viewing
+            pdfDoc = await pdfjsLib.getDocument({ data: originalPdfArrayBuffer.slice(0) }).promise;
+
+            // Update UI
+            uploadScreen.classList.add('hidden');
+            pdfViewer.style.display = 'block';
+            showAllBtn.classList.remove('hidden');
+            hideAllBtn.classList.remove('hidden');
+            downloadBtn.classList.remove('hidden');
+            pageNav.classList.remove('hidden');
+            statusBar.classList.remove('hidden');
+            totalPagesSpan.textContent = pdfDoc.numPages;
+
+            // Render all pages
+            pagesContainer.innerHTML = '';
+            overlays = [];
+            answerPositions = [];
+            revealedSet.clear();
+
+            for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                await renderPage(pageNum);
+            }
+
+            answerCountSpan.textContent = overlays.length;
+            updateRevealedCount();
+        }
+
+        // Render a single page
+        async function renderPage(pageNum) {
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale });
+
+            // Create container
+            const container = document.createElement('div');
+            container.className = 'page-container';
+            container.id = `page-${pageNum}`;
+            container.style.width = viewport.width + 'px';
+            container.style.maxWidth = '100%';
+
+            // Create canvas
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+
+            container.appendChild(canvas);
+            pagesContainer.appendChild(container);
+
+            // Render PDF page to canvas
+            await page.render({ canvasContext: ctx, viewport }).promise;
+
+            // Get text content to find answer positions
+            const textContent = await page.getTextContent();
+            findAndCoverAnswers(container, textContent, viewport, canvas, pageNum);
+        }
+
+        // Find answers in text and create overlays
+        function findAndCoverAnswers(container, textContent, viewport, canvas, pageNum) {
+            const items = textContent.items;
+
+            for (let i = 0; i < items.length; i++) {
+                const item = items[i];
+                const text = item.str.trim();
+
+                if (text.toLowerCase().includes('correct') ||
+                    text.match(/^ans[:\s]*[a-d]$/i)) {
+
+                    let answerItems = [];
+                    let foundAnswer = null;
+
+                    const fullMatch = text.match(/Correct\s*Ans[:\s]*([A-Da-d])/i);
+                    if (fullMatch) {
+                        answerItems = [item];
+                        foundAnswer = fullMatch[1].toUpperCase();
+                    } else {
+                        let combinedText = text;
+                        let tempItems = [item];
+
+                        for (let j = i + 1; j < Math.min(i + 6, items.length); j++) {
+                            const nextItem = items[j];
+                            if (Math.abs(nextItem.transform[5] - item.transform[5]) < 5) {
+                                combinedText += ' ' + nextItem.str;
+                                tempItems.push(nextItem);
+
+                                const match = combinedText.match(/Correct\s*Ans[:\s]*([A-Da-d])/i);
+                                if (match) {
+                                    foundAnswer = match[1].toUpperCase();
+                                    answerItems = tempItems;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if (foundAnswer && answerItems.length > 0) {
+                        let minX = Infinity, maxX = -Infinity;
+                        let minY = Infinity, maxY = -Infinity;
+
+                        answerItems.forEach(itm => {
+                            const transform = itm.transform;
+                            const x = transform[4];
+                            const y = transform[5];
+                            const w = itm.width || 0;
+                            const h = Math.abs(transform[0]) || 10;
+
+                            minX = Math.min(minX, x);
+                            maxX = Math.max(maxX, x + w);
+                            minY = Math.min(minY, y);
+                            maxY = Math.max(maxY, y + h);
+                        });
+
+                        // Store position for PDF generation (in original PDF coordinates)
+                        answerPositions.push({
+                            pageNum: pageNum,
+                            x: minX,
+                            y: minY,
+                            width: maxX - minX,
+                            height: maxY - minY,
+                            answer: foundAnswer
+                        });
+
+                        // Convert to screen coordinates for overlay
+                        const overlayX = minX * scale;
+                        const overlayY = viewport.height - (maxY * scale);
+                        const overlayWidth = (maxX - minX) * scale;
+                        const overlayHeight = (maxY - minY) * scale;
+
+                        createOverlay(container, overlayX, overlayY, overlayWidth, overlayHeight, foundAnswer);
+
+                        i += answerItems.length - 1;
+                    }
+                }
+            }
+        }
+
+        function createOverlay(container, x, y, width, height, answer) {
+            const overlay = document.createElement('div');
+            overlay.className = 'answer-overlay';
+            overlay.innerHTML = `<span class="label">🔒 Click</span>`;
+
+            const padding = 4;
+            overlay.style.left = (x - padding) + 'px';
+            overlay.style.top = (y - padding) + 'px';
+            overlay.style.width = Math.max(width + padding * 2, 80) + 'px';
+            overlay.style.height = Math.max(height + padding * 2, 18) + 'px';
+
+            const overlayIndex = overlays.length;
+            overlay.dataset.index = overlayIndex;
+            overlay.dataset.answer = answer;
+
+            overlay.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleOverlay(overlay);
+            });
+
+            container.appendChild(overlay);
+            overlays.push(overlay);
+        }
+
+        function toggleOverlay(overlay) {
+            const index = overlay.dataset.index;
+
+            if (overlay.classList.contains('revealed')) {
+                // Hide the answer - show the lock again
+                overlay.classList.remove('revealed');
+                overlay.innerHTML = `<span class="label">🔒 Click</span>`;
+                revealedSet.delete(index);
+            } else {
+                // Reveal the answer - just make transparent (no text)
+                overlay.classList.add('revealed');
+                overlay.innerHTML = ''; // Clear content, CSS handles the rest
+                revealedSet.add(index);
+            }
+
+            updateRevealedCount();
+        }
+
+        function toggleAllOverlays(reveal) {
+            overlays.forEach((overlay, idx) => {
+                if (reveal) {
+                    overlay.classList.add('revealed');
+                    overlay.innerHTML = '';
+                    revealedSet.add(String(idx));
+                } else {
+                    overlay.classList.remove('revealed');
+                    overlay.innerHTML = `<span class="label">🔒 Click</span>`;
+                    revealedSet.delete(String(idx));
+                }
+            });
+            updateRevealedCount();
+        }
+
+        function updateRevealedCount() {
+            revealedCountSpan.textContent = revealedSet.size;
+        }
+
+        // Download PDF with answers hidden permanently
+        async function downloadHiddenPDF() {
+            if (!originalPdfArrayBuffer || answerPositions.length === 0) {
+                alert('No PDF loaded or no answers found!');
+                return;
+            }
+
+            loadingOverlay.classList.remove('hidden');
+            loadingText.textContent = 'Generating PDF with hidden answers...';
+
+            try {
+                // Load the PDF with pdf-lib
+                const { PDFDocument, rgb } = PDFLib;
+                const pdfDocLib = await PDFDocument.load(originalPdfArrayBuffer);
+                const pages = pdfDocLib.getPages();
+
+                // Add black rectangles over answer positions
+                for (const pos of answerPositions) {
+                    const page = pages[pos.pageNum - 1]; // 0-indexed
+
+                    // Draw a black rectangle
+                    const padding = 2;
+                    page.drawRectangle({
+                        x: pos.x - padding,
+                        y: pos.y - padding,
+                        width: pos.width + padding * 2,
+                        height: pos.height + padding * 2,
+                        color: rgb(1, 1, 1), // Black
+                    });
+                }
+
+                // Save the modified PDF
+                const modifiedPdfBytes = await pdfDocLib.save();
+
+                // Create download
+                const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'quiz_answers_hidden.pdf';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                loadingOverlay.classList.add('hidden');
+
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                loadingOverlay.classList.add('hidden');
+                alert('Error generating PDF: ' + error.message);
+            }
+        }
+
+        // Page navigation (scroll)
+        prevPageBtn.addEventListener('click', () => scrollToPage(-1));
+        nextPageBtn.addEventListener('click', () => scrollToPage(1));
+
+        function scrollToPage(delta) {
+            const currentPage = parseInt(currentPageSpan.textContent);
+            const newPage = Math.max(1, Math.min(pdfDoc.numPages, currentPage + delta));
+            const pageEl = document.getElementById(`page-${newPage}`);
+            if (pageEl) {
+                pageEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                currentPageSpan.textContent = newPage;
+            }
+        }
+
+        // Track current page on scroll
+        window.addEventListener('scroll', () => {
+            if (!pdfDoc) return;
+
+            for (let i = 1; i <= pdfDoc.numPages; i++) {
+                const pageEl = document.getElementById(`page-${i}`);
+                if (pageEl) {
+                    const rect = pageEl.getBoundingClientRect();
+                    if (rect.top <= 150 && rect.bottom > 150) {
+                        currentPageSpan.textContent = i;
+                        break;
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>
